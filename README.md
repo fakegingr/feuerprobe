@@ -1,96 +1,84 @@
 # Feuerprobe
 
-Feuerprobe prüft Webseiten automatisch von außen auf Abmahn-Risiken und technische Fehler und schickt dem Besitzer einen verständlichen Report. Kern ist der Abgleich: **Was lädt die Seite wirklich, und passt das zur Datenschutzerklärung?**
+Projekt im Modul Komponentenbasierte Entwicklung (WiSe 2026/27), HTW Berlin. Team: Maria und Angelina.
 
-Projekt im Modul Komponentenbasierte Entwicklung (WiSe 2026/27), HTW Berlin. Team: Maria, Angelina.
+Feuerprobe soll Webseiten von außen auf technische Fehler und Abmahnrisiken prüfen.
+In Woche 1 können wir Webseiten anlegen und auflisten. Das erste Prüfmodul misst
+in Chromium die Ladezeit und meldet HTTP-Fehler, Verbindungsfehler und Zeitüberschreitungen.
+Es wird im Integrationstest aufgerufen. Die Prüf-Ausführung für registrierte Webseiten folgt in Woche 2.
+Zeitplan und Versandregel werden bisher nur gespeichert. Es gibt noch keine Kontentrennung.
+Die Umgebung ist für lokale Tests mit Beispieldaten gedacht.
 
-> 📄 **Ausführliche Projektbeschreibung:** [docs/Projektidee-Feuerprobe.pdf](docs/Projektidee-Feuerprobe.pdf)
-> Darin stehen Problem, Architektur, Komponenten, Technologie-Stack mit Begründung, Funktionsumfang, rechtliche Grenzen und die Planung.
+## Start mit Docker Desktop oder Docker Compose v2
 
-## Aufbau
-
-```
-feuerprobe/
-├── backend/        Spring Boot 3 (Java 21): REST-API, Prüfmodule, Datenbankzugriff
-├── frontend/       Vue.js 3 + TypeScript (Vite): Cockpit
-├── testseiten/     zwei eigene Testseiten („sauber“ und „problematisch“)
-├── docs/           Projektbeschreibung
-└── docker-compose.yml   PostgreSQL und Testseiten für die Entwicklung
-```
-
-| Komponente | Technik | Aufgabe |
-|---|---|---|
-| Cockpit | Vue.js 3, TypeScript, Vite | Webseiten anlegen, Prüfung starten, Ergebnisse ansehen |
-| REST-Schnittstelle | Spring Web, Bean Validation, springdoc-openapi | Vertrag zwischen Frontend und Backend, serverseitige Validierung |
-| Prüfmodule | Interface `Pruefmodul` | Jede Prüfung ist ein eigenes Modul (Plugin-Prinzip) |
-| Datenbank | PostgreSQL, Spring Data JPA | Webseiten, Prüfungen, Ergebnisse |
-| Testseiten | nginx | Reproduzierbare Demo ohne fremde Webseiten |
-
-## Voraussetzungen
-
-- Java 21 (in IntelliJ: *File → Project Structure → SDK*)
-- Maven (in IntelliJ eingebaut)
-- Node.js 20 oder neuer
-- Docker Desktop
-
-## Starten
-
-**1. Datenbank und Testseiten**
+Im Projektverzeichnis ausführen. Beim ersten Start werden auch Java, Node und Chromium geladen.
 
 ```bash
-docker compose up -d
+docker compose up
 ```
 
-- Testseite sauber: http://localhost:8081/sauber/
-- Testseite problematisch: http://localhost:8081/problematisch/
+Nach Codeänderungen mit `docker compose up --build -d --wait` neu bauen.
+`docker compose down` beendet die Dienste. PostgreSQL behält seine Daten im Volume
+`datenbank-daten`. Die Ports müssen lokal frei sein.
 
-**2. Backend** (in IntelliJ `FeuerprobeApplication` starten oder im Terminal):
+| Dienst | Adresse auf dem Rechner |
+|---|---|
+| Vue-Cockpit mit nginx und API-Proxy | http://localhost:5173 |
+| Spring Boot, Status und Swagger UI | http://localhost:8080/api/status und http://localhost:8080/swagger-ui.html |
+| PostgreSQL 16 | localhost:5432 |
+| Mailpit | http://localhost:8025 und SMTP auf localhost:1025 |
+| Testseiten | http://localhost:8081/sauber/ und http://localhost:8081/problematisch/ |
+
+Im Docker-Netz heißen die Testadressen `http://testseiten/sauber/` und
+`http://testseiten/problematisch/`. Beide Seiten sind erreichbar. Die zweite bindet
+absichtlich Google Fonts und YouTube ein. Beim manuellen Öffnen können diese Dienste kontaktiert werden.
+
+## Webseite anlegen
+
+Das Cockpit sendet dieselben Daten wie dieser Beispielaufruf. GET liefert die neuesten Einträge zuerst.
 
 ```bash
+curl -fsS http://localhost:5173/api/sites -H 'Content-Type: application/json' \
+  -d '{"name":"Demo","url":"http://testseiten/sauber/","pruefrhythmus":"WOECHENTLICH","empfaenger":"demo@example.org","benachrichtigung":"NUR_BEI_PROBLEMEN"}'
+curl -fsS http://localhost:5173/api/sites
+```
+
+Alle fünf Felder sind beim Anlegen erforderlich. Mögliche Rhythmen sind
+`TAEGLICH`, `WOECHENTLICH` und `MONATLICH`. Versandregeln sind `IMMER` und
+`NUR_BEI_PROBLEMEN`. Alte Einträge behalten leere Zusatzfelder.
+
+## Lokal mit IntelliJ und Vite
+
+Java 21, Maven und Node 24 verwenden. Zuerst die beiden App-Container stoppen,
+falls sie bereits laufen. Dann in getrennten Terminals starten.
+
+```bash
+docker compose stop backend frontend
+docker compose up -d --wait datenbank testseiten mailpit
+(cd backend && mvn spring-boot:run)
+# Im zweiten Terminal
+(cd frontend && npm ci && npm run dev)
+```
+
+## Tests und CI
+
+GitHub Actions baut bei Push und Pull Request beide Anwendungen, startet Compose,
+testet die REST-Schnittstelle mit PostgreSQL und führt die JUnit-Tests aus.
+Lokal startet der folgende Ablauf auch den optionalen Browsertest.
+
+```bash
+docker compose up -d testseiten
 cd backend
-mvn spring-boot:run
+mvn compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install chromium --only-shell"
+TESTSEITEN_URL=http://127.0.0.1:8081 PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 mvn verify
 ```
 
-- Status: http://localhost:8080/api/status
-- OpenAPI / Swagger UI: http://localhost:8080/swagger-ui.html
+Ohne TESTSEITEN_URL überspringt Maven den Browsertest. Dieser öffnet je einen frischen
+Kontext mit der Kennung FeuerprobeBot, blockiert externe Anfragen und erwartet zweimal
+HTTP 200 sowie HTTP 404 für einen fehlenden Pfad. Die Messung endet beim load-Ereignis,
+nach 15 Sekunden bricht das Modul ab. Die Testdauer bildet daher keine reale Ladezeit
+mit Drittanbietern ab.
 
-**3. Frontend**
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-- Cockpit: http://localhost:5173
-
-**Tests**
-
-```bash
-cd backend && mvn test
-```
-
-## REST-Schnittstelle (Stand jetzt)
-
-| Methode | Pfad | Beschreibung |
-|---|---|---|
-| GET | `/api/status` | Lebenszeichen des Backends |
-| GET | `/api/sites` | Alle Webseiten auflisten |
-| POST | `/api/sites` | Webseite anlegen (`name`, `url`), wird serverseitig validiert |
-
-## Stand
-
-- [x] Projektstruktur mit Backend, Frontend, Testseiten und Docker Compose
-- [x] Webseiten anlegen und auflisten (REST + Validierung + Datenbank)
-- [x] OpenAPI-Beschreibung mit Swagger UI
-- [x] Schnittstelle `Pruefmodul` mit `PruefKontext` und `Ergebnis`
-- [x] Cockpit mit Formular, Liste und Verbindungsanzeige
-- [ ] Prüf-Ausführung mit Playwright
-- [ ] Modul „Datenfluss vor Einwilligung“
-- [ ] Modul „Erklärungs-Abgleich“
-- [ ] Ergebnisansicht mit Ampel
-- [ ] GitHub Actions für Build und Tests
-
-## Hinweise zu fremden Webseiten
-
-Für Demos und Tests nutzen wir nur die eigenen Testseiten. Im fertigen Produkt werden nur Webseiten geprüft, deren Besitzer das selbst nachgewiesen hat. Feuerprobe gibt technische Hinweise, keine Rechtsberatung.
+Für spätere Prüfungen gilt ohne Besitznachweis die Beschränkung auf die öffentliche
+Startseite. Keine Formulareingaben, Bestellungen oder Lasttests. Die Ergebnisse sind
+technische Hinweise und ersetzen keine Rechtsberatung.

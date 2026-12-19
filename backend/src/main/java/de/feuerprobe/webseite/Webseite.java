@@ -2,6 +2,9 @@ package de.feuerprobe.webseite;
 
 import java.time.Instant;
 
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -27,11 +30,27 @@ public class Webseite {
     @Column(nullable = false)
     private Instant angelegtAm = Instant.now();
 
+    @Enumerated(EnumType.STRING)
+    private Pruefrhythmus pruefrhythmus;
+
+    private String empfaenger;
+
+    @Enumerated(EnumType.STRING)
+    private Benachrichtigung benachrichtigung;
+
+    public Pruefrhythmus getPruefrhythmus() { return pruefrhythmus; }
+    public String getEmpfaenger() { return empfaenger; }
+    public Benachrichtigung getBenachrichtigung() { return benachrichtigung; }
+
     protected Webseite() {
         // für JPA
     }
 
-    public Webseite(String name, String url) {
+    public Webseite(String name, String url, Pruefrhythmus pruefrhythmus,
+                    String empfaenger, Benachrichtigung benachrichtigung) {
+        this.pruefrhythmus = pruefrhythmus;
+        this.empfaenger = empfaenger;
+        this.benachrichtigung = benachrichtigung;
         this.name = name;
         this.url = url;
     }

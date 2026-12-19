@@ -39,7 +39,8 @@ public class WebseiteController {
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Neue Webseite anlegen")
     public WebseiteAntwort anlegen(@Valid @RequestBody WebseiteAnfrage anfrage) {
-        Webseite gespeichert = repository.save(new Webseite(anfrage.name().trim(), anfrage.url().trim()));
+        Webseite gespeichert = repository.save(new Webseite(anfrage.name().trim(), anfrage.url(),
+                anfrage.pruefrhythmus(), anfrage.empfaenger().trim(), anfrage.benachrichtigung()));
         return WebseiteAntwort.aus(gespeichert);
     }
 }

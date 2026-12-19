@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { backendLaeuft, ladeWebseiten, legeWebseiteAn, type Validierungsfehler, type Webseite } from './api/webseiten'
+import { backendLaeuft, ladeWebseiten, legeWebseiteAn, type WebseiteAnfrage, type Validierungsfehler, type Webseite } from './api/webseiten'
 
 const webseiten = ref<Webseite[]>([])
 const name = ref('')
 const url = ref('')
+const empfaenger = ref('')
+const pruefrhythmus = ref<WebseiteAnfrage['pruefrhythmus']>('WOECHENTLICH')
+const benachrichtigung = ref<WebseiteAnfrage['benachrichtigung']>('NUR_BEI_PROBLEMEN')
 const fehler = ref<Record<string, string>>({})
 const verbunden = ref<boolean | null>(null)
 const meldung = ref('')
@@ -18,7 +21,10 @@ async function anlegen() {
   fehler.value = {}
   meldung.value = ''
   try {
-    await legeWebseiteAn(name.value, url.value)
+    await legeWebseiteAn({
+      name: name.value.trim(), url: url.value.trim(), empfaenger: empfaenger.value.trim(),
+      pruefrhythmus: pruefrhythmus.value, benachrichtigung: benachrichtigung.value,
+    })
     meldung.value = `„${name.value}“ wurde angelegt.`
     name.value = ''
     url.value = ''
@@ -55,6 +61,27 @@ onMounted(aktualisieren)
           <input v-model="url" placeholder="http://localhost:8081/problematisch/" />
           <small v-if="fehler.url" class="fehler">{{ fehler.url }}</small>
         </label>
+        <label>
+          Report an
+          <input v-model="empfaenger" type="email" placeholder="name@example.org" />
+          <small v-if="fehler.empfaenger" class="fehler">{{ fehler.empfaenger }}</small>
+        </label>
+        <label>
+          Prüfrhythmus
+          <select v-model="pruefrhythmus">
+            <option value="TAEGLICH">Täglich</option>
+            <option value="WOECHENTLICH">Wöchentlich</option>
+            <option value="MONATLICH">Monatlich</option>
+          </select>
+        </label>
+        <label>
+          Report versenden
+          <select v-model="benachrichtigung">
+            <option value="NUR_BEI_PROBLEMEN">Nur bei Problemen</option>
+            <option value="IMMER">Nach jeder Prüfung</option>
+          </select>
+        </label>
+        <small>Prüfplan und Versand werden vorerst nur gespeichert.</small>
         <button type="submit">Hinzufügen</button>
         <p v-if="meldung" class="meldung">{{ meldung }}</p>
       </form>
@@ -68,6 +95,10 @@ onMounted(aktualisieren)
           <div>
             <strong>{{ w.name }}</strong>
             <span class="url">{{ w.url }}</span>
+            <span v-if="w.empfaenger" class="url">{{ w.empfaenger }} ·
+              {{ { TAEGLICH: 'Täglich', WOECHENTLICH: 'Wöchentlich', MONATLICH: 'Monatlich' }[w.pruefrhythmus] }} ·
+              {{ w.benachrichtigung === 'IMMER' ? 'Immer' : 'Nur bei Problemen' }}
+            </span>
           </div>
           <button disabled title="Kommt im nächsten Schritt">Jetzt prüfen</button>
         </li>

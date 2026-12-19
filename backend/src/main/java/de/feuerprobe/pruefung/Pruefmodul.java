@@ -3,7 +3,7 @@ package de.feuerprobe.pruefung;
 /**
  * Schnittstelle für alle Prüfmodule (Plugin-Prinzip).
  * Jede Spring-Komponente, die dieses Interface umsetzt, wird automatisch bei jeder Prüfung ausgeführt.
- * Geplante Module: Datenfluss vor Einwilligung, Erklärungs-Abgleich (KI), Cookie-Banner, HTTPS, Links, Barrierefreiheit.
+ * Geplante Module: Datenfluss vor Einwilligung, Cookie-Banner, HTTPS, Links, Barrierefreiheit.
  */
 public interface Pruefmodul {
 

@@ -1,0 +1,37 @@
+name: Feuerprobe
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Anwendung starten und Frontend bauen
+        run: docker compose up --build --wait --wait-timeout 180
+      - name: Chromium installieren
+        working-directory: backend
+        run: mvn -B -ntp compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install --with-deps chromium --only-shell"
+      - name: Controller und Erreichbarkeit testen
+        working-directory: backend
+        env:
+          TESTSEITEN_URL: http://127.0.0.1:8081
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: mvn -B -ntp verify
+      - name: Cockpit, Proxy und Datenbank prüfen
+        run: |
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:5173/
+          curl -fsS http://127.0.0.1:5173/api/sites -H 'Content-Type: application/json' \
+            -d '{"name":"Demo","url":"http://testseiten/sauber/","pruefrhythmus":"TAEGLICH","empfaenger":"demo@example.org","benachrichtigung":"IMMER"}'
+          curl -fsS http://127.0.0.1:5173/api/sites | jq -e 'any(.[]; .name == "Demo" and .benachrichtigung == "IMMER")'
+      - if: failure()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down
