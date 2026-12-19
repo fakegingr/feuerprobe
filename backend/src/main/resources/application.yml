@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: feuerprobe
+  datasource:
+    url: jdbc:postgresql://localhost:5432/feuerprobe
+    username: feuerprobe
+    password: feuerprobe
+  jpa:
+    hibernate:
+      ddl-auto: update   # legt Tabellen beim Start an (später durch Flyway ersetzen)
+    open-in-view: false
+
+server:
+  port: 8080
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

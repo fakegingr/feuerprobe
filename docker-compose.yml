@@ -1,0 +1,23 @@
+# Entwicklungsumgebung: Datenbank und Testseiten.
+# Backend und Frontend laufen während der Entwicklung direkt aus IntelliJ bzw. mit npm.
+services:
+  datenbank:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: feuerprobe
+      POSTGRES_USER: feuerprobe
+      POSTGRES_PASSWORD: feuerprobe
+    ports:
+      - "5432:5432"
+    volumes:
+      - datenbank-daten:/var/lib/postgresql/data
+
+  testseiten:
+    image: nginx:alpine
+    ports:
+      - "8081:80"
+    volumes:
+      - ./testseiten:/usr/share/nginx/html:ro
+
+volumes:
+  datenbank-daten:
